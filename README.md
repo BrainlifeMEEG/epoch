@@ -1,98 +1,132 @@
-# Epochs from events
+<h1 align="center">Epochs from events</h1>
+
+<p align="center">
+  Extracts epochs around events from continuous MEG/EEG data with MNE-Python and outputs an epochs .fif file, an epochs plot and an HTML report.
+</p>
+
+<p align="center">
+  <a href="https://github.com/brainlife/abcd-spec"><img src="https://img.shields.io/badge/ABCD_Spec-v1.1-green.svg" alt="ABCD Spec v1.1"></a>
+  <a href="https://doi.org/10.25663/brainlife.app.613"><img src="https://img.shields.io/badge/Brainlife-brainlife.app.613-blue.svg" alt="Run on brainlife.io"></a>
+  <a href="license.txt"><img src="https://img.shields.io/badge/License-AGPL--3.0-lightgrey.svg" alt="License"></a>
+</p>
+
+## At a glance
 
 <!-- brainlife-app:begin (generated from the App manifest; edit the manifest, not this block) -->
 
-> **Extracts epochs around events from continuous MEG/EEG data with MNE-Python mne.Epochs and outputs an epochs .fif file, an epochs plot and an HTML report.**
+> **Extracts epochs around events from continuous MEG/EEG data with MNE-Python and outputs an epochs .fif file, an epochs plot and an HTML report.**
 
-Reads events from a BIDS-style events.tsv, or detects them on stim_channel or from annotations, maps event codes to condition labels and cuts epochs from tmin to tmax with optional baseline correction. Optionally builds trial metadata to label correct responses (assess_correctness) and keep only correct trials (use_correct). Use it after filtering/cleaning raw MEG/EEG and before averaging or decoding.
+Cuts epochs from `tmin` to `tmax` around events with `mne.Epochs`, with optional baseline correction. Events are read from the optional `events` input (a BIDS-style `events.tsv` with `sample` and `value` columns) or, if it is not provided, detected on `stim_channel` with `mne.find_events` when `stim_channel` is set, and otherwise taken from the annotations of the raw data with `mne.events_from_annotations` (there is no fallback to the annotations when `stim_channel` is set but finds no events). Event codes are mapped to condition labels through `event_id_condition_mapping`. Optionally (`assess_correctness`), trial metadata is built with `mne.epochs.make_metadata` to label correct responses, and `use_correct` keeps only the correct trials. Use it after filtering/cleaning the raw data and before averaging or decoding. The app also writes `product.json` (number of epochs, time window, correct/incorrect counts and the epochs plot).
 
 | | |
 |---|---|
-| 📥 **Inputs** | `neuro/meeg/mne/raw` · `neuro/meg/fif-override` (optional) |
-| 📤 **Outputs** | `neuro/meeg/mne/epochs` · `report/html` |
-| 🐳 **Container** | `brainlifemeeg/mne:1.12.1` |
-| ⚙️ **Resources** | 1 CPUs · 20 GB memory · 1.5 h walltime |
-| 🔗 **Run it** | [doi.org/10.25663/brainlife.app.613](https://doi.org/10.25663/brainlife.app.613) |
+| **Inputs** | `neuro/meeg/mne/raw` · `neuro/meg/fif-override` (optional) |
+| **Outputs** | `neuro/meeg/mne/epochs` · `generic/image/png` · `report/html` |
+| **Container** | `brainlifemeeg/mne:1.12.1` |
+| **Resources** | 1 CPU · 20 GB memory · 1.5 h walltime |
+| **Run it** | [doi.org/10.25663/brainlife.app.613](https://doi.org/10.25663/brainlife.app.613) |
 
-#### 📥 Inputs
+#### Inputs
 
 | Input | Datatype | Required | Description |
 |---|---|---|---|
-| `raw` | `neuro/meeg/mne/raw` | yes | Continuous MEG/EEG data in MNE raw .fif format. |
-| `events` | `neuro/meg/fif-override` (events) | no | Optional BIDS-style events.tsv with sample and value columns; if absent, events are taken from stim_channel or, failing that, from annotations. |
+| `raw` | `neuro/meeg/mne/raw` | yes | Continuous MEG/EEG data to epoch. |
+| `events` | `neuro/meg/fif-override` (tag `events`) | no | BIDS-style `events.tsv` with `sample` and `value` columns. If absent, events are detected on `stim_channel` when it is set, and otherwise taken from the annotations of the raw data. |
 
-#### 📤 Outputs
+#### Outputs
 
 | Output | Datatype | Description |
 |---|---|---|
-| `out_dir` | `neuro/meeg/mne/epochs` | MNE epochs fif file |
-| `out_report` | `report/html` | MNE HTML report |
+| `out_dir` | `neuro/meeg/mne/epochs` | Epoched data (`meg-epo.fif`). |
+| `out_figs` | `generic/image/png` | Image plot of the epochs, global field power (`epochs_plot.png`). |
+| `out_report` | `report/html` | HTML report (`report.html`) with the epochs and, if `assess_correctness` is enabled, the correct/incorrect response counts. |
 
 <details>
-<summary><b>⚙️ Parameters</b> (12)</summary>
+<summary><b>Parameters</b> (12)</summary>
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `event_id_condition_mapping` | string |  | Time-locking events, labels, and correctness mapping. Create a mapping between event IDs (1,2,3..., as coded in 'STI 014' or other stimulus aggregate channel) and desired labels (e.g. 'auditory', 'visual', or any other stimulus names that make sense in your design). The mapping should be formatted with dashes (-) between a desired label and the ID code and commas (,) between list entries like so: auditory-1,visual-2, etc. If "assess_correctness" option is toggled, you need to provide additional information about your conditions (event 1) and the correct response (event 2), as well as responses and their types. The information should be formatted as follows: event1/desired_label/(event2)-event_ID Example: stimulus/auditory/left-1: auditory stimulus coded with trigger 1 is supposed to be followed by left stimulus/visual/right-2: visual stimulus coded with trigger 2 is supposed to be followed by right response/left-3: left response coded with trigger 3 response/right-4: right response coded with trigger 4 Several mappings may be separated by commas (,). e.g. stimulus/auditory/left-1, stimulus/visual/right-2, response/left-3:, response/right-4 |
-| `tmin` | number | `-0.2` | The time relative to each event at which to start epoch (in seconds). |
-| `tmax` | number | `0.5` | The time relative to each event at which to end each epoch (in seconds). |
-| `picks` | string | `all` | Channels to include. Slices and lists of integers will be interpreted as channel indices. In lists, channel type strings (e.g., ['meg', 'eeg']) will pick channels of those types, channel name strings (e.g., ['MEG0111', 'MEG2623'] will pick the given channels. Can also be the string values 'all' to pick all channels, or 'data' to pick data channels. None (default) will pick all channels. Note that channels in info['bads'] will be included if their names or indices are explicitly provided. default: 'all' |
-| `stim_channel` | string |  | A stim_channel should be present in the data if no events.tsv file is provided as input. |
-| `assess_correctness` | boolean | `true` | Assess the number of epochs with correct responses (task-based studies). Dependent upon "event_id_condition_mapping" — need to have stimuli and responses mapped correctly |
-| `use_correct` | boolean | `false` | Toggle if want to use only epochs where the participant responded correctly |
-| `metadata_tmin` | number | `-0.5` | The startpoint for the epoch in assessing correctness of the response in a trial — can be different from tmin (that is used to actually slice the epochs). |
-| `metadata_tmax` | number | `1.1` | The endpoint for the epoch in assessing correctness of the response in a trial — can be different from tmax (that is used to actually slice the epochs). |
-| `event1kw` | string | `stimulus` | Event 1 Hierarchical Event Descriptor (HED) keyword (e.g. stimulus). This HED is used to define conditions for epochs. |
-| `event2kw` | string | `response` | Event 2 Hierarchical Event Descriptor (HED) keyword (e.g. response). This HED is used to define correct/incorrect epochs. |
-| `baseline` | string |  | The time interval to consider as “baseline” when applying baseline correction. If None, do not apply baseline correction. If a tuple (a, b), the interval is between a and b (in seconds), including the endpoints. If a is None, the beginning of the data is used; and if b is None, it is set to the end of the data. If (None, None), the entire time interval is used. |
+| `event_id_condition_mapping` | string | required | Event codes mapped to condition labels, as comma-separated `label-ID` entries (e.g. `stimulus/auditory/left-1,response/left-3`). |
+| `tmin` | number | required | Start of the epoch relative to each event, in seconds. |
+| `tmax` | number | required | End of the epoch relative to each event, in seconds. |
+| `picks` | string | required | Channels to include: `all`, `data`, or a comma-separated list of channel types or names. The key must be present; a blank value picks all channels. |
+| `stim_channel` | string | empty | Stimulus channel to detect events from; used only when no `events` input is given. If also empty, events come from the raw annotations. |
+| `assess_correctness` | boolean | `false` | Build trial metadata and flag whether each response was correct. |
+| `use_correct` | boolean | `false` | With `assess_correctness`, keep only the epochs with a correct response. |
+| `metadata_tmin` | number | required if `assess_correctness` | Start of the window, relative to each event, used to build the trial metadata. |
+| `metadata_tmax` | number | required if `assess_correctness` | End of the window, relative to each event, used to build the trial metadata. |
+| `event1kw` | string | required | Keyword identifying the first event (e.g. the stimulus) in the labels of `event_id_condition_mapping`. |
+| `event2kw` | string | required | Keyword identifying the second event (e.g. the response) in the labels of `event_id_condition_mapping`. |
+| `baseline` | string | empty | Baseline correction window `(a, b)` in seconds; empty or `none` applies no correction. |
 
 </details>
 
-📚 **References used by this App:**
-- Hayashi S, Caron BA, Heinsfeld AS, et al. brainlife.io: a decentralized and open-source cloud platform to support neuroscience research. Nat Methods 21:809-813 (2024). [doi:10.1038/s41592-024-02237-2](https://doi.org/10.1038/s41592-024-02237-2)
-- Gramfort A, et al. MEG and EEG data analysis with MNE-Python. Front Neurosci 7:267 (2013). [doi:10.3389/fnins.2013.00267](https://doi.org/10.3389/fnins.2013.00267)
-
 <!-- brainlife-app:end -->
 
-[![Run on Brainlife.io](https://img.shields.io/badge/Brainlife-bl.app.613-blue.svg)](https://doi.org/10.25663/brainlife.app.613)
+## Running the App
 
-## Description
+### On brainlife.io
 
-This app extracts epochs (time-locked segments) from raw MEG/EEG data around event markers, using MNE-Python's [`mne.Epochs`](https://mne.tools/stable/generated/mne.Epochs.html). Events are read from a provided `events.tsv` input if available; otherwise they are detected from a stimulus channel with [`mne.find_events`](https://mne.tools/stable/generated/mne.find_events.html) or, if no stimulus channel is given either, from annotations with [`mne.events_from_annotations`](https://mne.tools/stable/generated/mne.events_from_annotations.html). Event codes are mapped to condition labels through `event_id_condition_mapping`, and the app can optionally build per-trial metadata with [`mne.epochs.make_metadata`](https://mne.tools/stable/generated/mne.epochs.make_metadata.html) to assess whether a behavioral response matched the expected target.
+1. Open the App at [doi.org/10.25663/brainlife.app.613](https://doi.org/10.25663/brainlife.app.613).
+2. Select the continuous data as the `raw` input (`neuro/meeg/mne/raw`) and, optionally, an `events.tsv` as the `events` input (`neuro/meg/fif-override`, tag `events`).
+3. Set `event_id_condition_mapping`, `tmin`, `tmax`, `event1kw`, `event2kw` and the other parameters as needed.
+4. Press **Execute**.
+5. The epochs (`meg-epo.fif`), the epochs plot (`epochs_plot.png`) and the HTML report (`report.html`) are saved to the project, and the epochs plot and a summary are shown in the output viewer.
 
-The app generates:
-- Epoched MEG/EEG data (`mne.Epochs`)
-- An HTML report with epoch statistics and visualizations
-- A plot of the epochs
-- `product.json` Brainlife.io metadata, including the epochs plot image
+### Locally
 
-## Inputs
+Requires Singularity/Apptainer, which pulls the image named in `main` (`brainlifemeeg/mne:1.12.1`).
 
-- **`raw`** (`neuro/meeg/mne/raw`): continuous MEG/EEG data to epoch (required)
-- **`events`** (`neuro/meg/fif-override`, tag `events`): BIDS-style `events.tsv` with `sample`/`value` columns (optional). If not provided, events are detected from `stim_channel` or, if that is also unset, from annotations in the raw data.
+1. Clone the repository with its submodule:
 
-## Outputs
+   ```bash
+   git clone --recurse-submodules --branch v1.0 https://github.com/BrainlifeMEEG/epoch.git
+   cd epoch
+   ```
 
-- **`out_dir/meg-epo.fif`** (`neuro/meeg/mne/epochs`): epoched data
-- **`out_report/report.html`** (`report/html`): HTML report with epoch visualization and, if `assess_correctness` is enabled, response-correctness counts
-- **`out_figs/epochs_plot.png`** (`generic/image/png`): image plot of the epochs (global field power), also embedded in `product.json`
+2. Create a `config.json` with the config keys and your own file paths (`events` is optional; the app reads `config.json` from the working directory):
+
+   ```json
+   {
+       "raw": "/path/to/sub-01_task-example_raw.fif",
+       "events": "/path/to/sub-01_task-example_events.tsv",
+       "event_id_condition_mapping": "stimulus/auditory/left-1,stimulus/visual/right-2,response/left-3,response/right-4",
+       "tmin": -0.2,
+       "tmax": 0.5,
+       "picks": "all",
+       "stim_channel": "",
+       "baseline": "(None, 0)",
+       "assess_correctness": false,
+       "use_correct": false,
+       "event1kw": "stimulus",
+       "event2kw": "response"
+   }
+   ```
+
+3. Run the App:
+
+   ```bash
+   ./main
+   ```
+
+   The outputs are written to `out_dir/`, `out_figs/` and `out_report/`, and `product.json` to the working directory.
 
 ## Configuration Parameters
 
 | key | type | default | description |
 |---|---|---|---|
 | `event_id_condition_mapping` | string | required | Mapping from numeric event codes to condition labels, formatted `type/label[/category]-ID`, comma-separated (e.g. `stimulus/auditory/left-1,stimulus/visual/right-2,response/left-3,response/right-4`). Parsed into the `event_id` dict passed to `mne.Epochs()`. |
-| `tmin` | float | required | Start of the epoch relative to each event, in seconds (passed to `mne.Epochs(tmin=...)`, e.g. `-0.5`). |
-| `tmax` | float | required | End of the epoch relative to each event, in seconds (passed to `mne.Epochs(tmax=...)`, e.g. `1.1`). |
-| `picks` | string | `"all"` | Channels to include, passed to `mne.Epochs(picks=...)`. `"all"` or `"data"` pick all/data channels; a comma-separated list of channel types or names picks only those; empty/unset is treated as `"all"`. |
-| `stim_channel` | string | `""` | Name of the stimulus channel to detect events from with `mne.find_events()` (e.g. `"STI101"`). Only used when the `events` input is not provided; if also empty, events are instead taken from annotations in the raw data via `mne.events_from_annotations()`. |
+| `tmin` | number | required | Start of the epoch relative to each event, in seconds (passed to `mne.Epochs(tmin=...)`, e.g. `-0.5`). |
+| `tmax` | number | required | End of the epoch relative to each event, in seconds (passed to `mne.Epochs(tmax=...)`, e.g. `1.1`). |
+| `picks` | string | required | Channels to include, passed to `mne.Epochs(picks=...)`. `all` or `data` pick all/data channels; a comma-separated list of channel types or names picks only those. The key must be present in `config.json` (the App fails with a `KeyError` otherwise), but a blank value picks all channels. |
+| `stim_channel` | string | empty | Name of the stimulus channel to detect events from with `mne.find_events()` (e.g. `STI101`). Only used when the `events` input is not provided; if also empty, events are instead taken from annotations in the raw data via `mne.events_from_annotations()`. |
 | `assess_correctness` | boolean | `false` | If `true`, build trial metadata with `mne.epochs.make_metadata()` and add a `<event2kw>_correct` column recording whether each response matched the expected target. Requires `metadata_tmin`/`metadata_tmax`. |
 | `use_correct` | boolean | `false` | If `true` (and `assess_correctness` is also `true`), keep only epochs whose response was correct. |
-| `metadata_tmin` | float | required if `assess_correctness` is `true` | Start of the window (relative to each event) used by `mne.epochs.make_metadata()` to build trial metadata; may differ from `tmin`. |
-| `metadata_tmax` | float | required if `assess_correctness` is `true` | End of the window (relative to each event) used by `mne.epochs.make_metadata()` to build trial metadata; may differ from `tmax`. |
-| `event1kw` | string | `"stimulus"` (required) | Hierarchical Event Descriptor (HED) keyword identifying "event 1" (e.g. the stimulus) labels in `event_id_condition_mapping`; used to build metadata and assess correctness. |
-| `event2kw` | string | `"response"` (required) | HED keyword identifying "event 2" (e.g. the response) labels in `event_id_condition_mapping`; used to build metadata and assess correctness. |
-| `baseline` | string | `""` | Baseline correction window passed to `mne.Epochs(baseline=...)`: a `"(a, b)"` string (`none`/`tmin`/`tmax` allowed for either bound), `"none"` for no correction, or empty for MNE's default `(None, 0)`. |
+| `metadata_tmin` | number | required if `assess_correctness` | Start of the window (relative to each event) used by `mne.epochs.make_metadata()` to build trial metadata; may differ from `tmin`. |
+| `metadata_tmax` | number | required if `assess_correctness` | End of the window (relative to each event) used by `mne.epochs.make_metadata()` to build trial metadata; may differ from `tmax`. |
+| `event1kw` | string | required | Hierarchical Event Descriptor (HED) keyword identifying "event 1" (e.g. `stimulus`) labels in `event_id_condition_mapping`; used to build metadata and assess correctness. |
+| `event2kw` | string | required | HED keyword identifying "event 2" (e.g. `response`) labels in `event_id_condition_mapping`; used to build metadata and assess correctness. |
+| `baseline` | string | empty | Baseline correction window passed to `mne.Epochs(baseline=...)`: a `(a, b)` string in seconds. Each bound may be a number or one of `none`, `tmin` and `tmax`, which are all treated as `None`: as the first bound `a` this means the start of the epoch, as the second bound `b` the end of the epoch (e.g. `(tmax, 0)` is the interval from the epoch start to 0). An empty value or `none` applies no baseline correction. |
 
 ### Event ID Condition Mapping Format
 
@@ -100,29 +134,13 @@ Format: `type/label[/category]-ID`, comma-separated.
 
 **Examples:**
 - Simple: `stimulus/auditory-1,stimulus/visual-2,response/left-3,response/right-4`
-- With targets (for `assess_correctness`): `stimulus/D_REA/target_right-13,stimulus/REA_D/target_left-14,response/left-25,response/right-26`
-
-## Usage
-
-### Running on Brainlife.io
-
-1. Select your raw MEG/EEG dataset as the `raw` input, and optionally an `events.tsv` as the `events` input.
-2. Set `event_id_condition_mapping`, `tmin`, `tmax`, and the other configuration parameters as needed.
-3. Submit the process.
-4. Review the epochs plot and HTML report in the output viewer.
-
-### Local Testing
-
-```bash
-# Edit config.json to point "raw" (and optionally "events") at real files, then:
-python main.py
-```
+- With targets (for `assess_correctness`): `stimulus/auditory/left-1,stimulus/visual/right-2,response/left-3,response/right-4`
 
 ## Technical Details
 
 ### Event Detection and Metadata
-- Events are read from an `events.tsv` input if provided, otherwise detected from a stimulus channel or from annotations in the raw data.
-- Metadata is created using MNE's [`make_metadata`](https://mne.tools/stable/generated/mne.epochs.make_metadata.html) function, only when `assess_correctness` is enabled.
+- Events are read from an `events.tsv` input if provided, otherwise detected on `stim_channel` when it is set, or taken from the annotations in the raw data when it is empty.
+- Metadata is created using MNE's [`make_metadata`](https://mne.tools/stable/generated/mne.epochs.make_metadata.html) function, only when `assess_correctness` is enabled. In that case epochs are cut around the events whose label contains `event1kw` (the rows of the metadata).
 - Behavioral responses can be aligned with stimulus information for accuracy analysis.
 
 ### Response Correctness Assessment
@@ -137,25 +155,39 @@ The HTML report includes:
 - An interactive display of the epochs
 - Correct/incorrect response counts, if `assess_correctness` is enabled
 
+## Citing
+
+If you use this App, please cite it, the software it builds on and brainlife.io:
+
+- Epochs from events. brainlife.io App. [doi:10.25663/brainlife.app.613](https://doi.org/10.25663/brainlife.app.613)
+- Gramfort A, et al. MEG and EEG data analysis with MNE-Python. Front Neurosci 7(267):1-13 (2013). [doi:10.3389/fnins.2013.00267](https://doi.org/10.3389/fnins.2013.00267)
+- Hayashi S, Caron BA, Heinsfeld AS, et al. brainlife.io: a decentralized and open-source cloud platform to support neuroscience research. *Nature Methods* 21:809–813 (2024). [doi:10.1038/s41592-024-02237-2](https://doi.org/10.1038/s41592-024-02237-2)
+- Avesani P, McPherson B, Hayashi S, et al. The open diffusion data derivatives, brain data upcycling via integrated publishing of derivatives and reproducible open cloud services. *Scientific Data* 6:69 (2019). [doi:10.1038/s41597-019-0073-y](https://doi.org/10.1038/s41597-019-0073-y)
+
 ## Authors
+
 - Kami Salibayeva (https://github.com/KSalibay)
-- Maximilien Chaumon (https://github.com/dnacombo), Paris Brain Institute
+- Maximilien Chaumon (https://github.com/dnacombo)
 
-## Citations
+## Funding
 
-- Hayashi, S., Caron, B.A., Heinsfeld, A.S. et al. brainlife.io: a decentralized and open-source cloud platform to support neuroscience research. Nat Methods 21, 809–813 (2024). https://doi.org/10.1038/s41592-024-02237-2
-- Gramfort, A. et al. MEG and EEG data analysis with MNE-Python. Front. Neurosci. 7, 267 (2013). https://doi.org/10.3389/fnins.2013.00267
+[![Wellcome-226486/Z/22/Z](https://img.shields.io/badge/Wellcome-226486%2FZ%2F22%2FZ-purple.svg)](https://wellcome.org/)
+[![NIH-NINDS-U24NS140384](https://img.shields.io/badge/NIH_NINDS-U24NS140384-green.svg)](https://reporter.nih.gov/project-details/11261037)
+[![NIH-NINDS-UM1NS132207](https://img.shields.io/badge/NIH_NINDS-UM1NS132207-green.svg)](https://reporter.nih.gov/project-details/11411328)
+[![NIH-NIBIB-R01EB029272](https://img.shields.io/badge/NIH_NIBIB-R01EB029272-green.svg)](https://reporter.nih.gov/project-details/10262925)
+[![NIH-NIBIB-R01EB030896](https://img.shields.io/badge/NIH_NIBIB-R01EB030896-green.svg)](https://reporter.nih.gov/project-details/10428625)
+[![NIH-NIMH-R01MH126699](https://img.shields.io/badge/NIH_NIMH-R01MH126699-green.svg)](https://reporter.nih.gov/project-details/10460628)
+[![NIH-NIDCD-R01DC020088](https://img.shields.io/badge/NIH_NIDCD-R01DC020088-green.svg)](https://reporter.nih.gov/project-details/11140284)
+[![NSF-BCS-1734853](https://img.shields.io/badge/NSF_BCS-1734853-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1734853)
+[![NSF-BCS-2203524](https://img.shields.io/badge/NSF_BCS-2203524-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=2203524)
+[![NSF-IIS-1636893](https://img.shields.io/badge/NSF_IIS-1636893-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1636893)
+[![NSF-OAC-2148729](https://img.shields.io/badge/NSF_OAC-2148729-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=2148729)
+[![NSF-IIS-1912270](https://img.shields.io/badge/NSF_IIS-1912270-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1912270)
+[![NSF-IIS-2148700](https://img.shields.io/badge/NSF_IIS-2148700-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=2148700)
+[![NSF-OAC-1916518](https://img.shields.io/badge/NSF_OAC-1916518-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1916518)
+[![ANR-20-NEUC-0004](https://img.shields.io/badge/ANR-20--NEUC--0004-orange.svg)](https://anr.fr/Project-ANR-20-NEUC-0004/)
 
-## Funding Acknowledgement
-
-brainlife.io is publicly funded and for the sustainability of the project it is helpful to acknowledge the use of the platform. We kindly ask that you acknowledge the funding below in your code and publications.
-
-[![NSF-BCS-1734853](https://img.shields.io/badge/NSF_BCS-1734853-blue.svg)](https://nsf.gov/awardsearch/showAward?AWD_ID=1734853)
-[![NSF-BCS-1636893](https://img.shields.io/badge/NSF_BCS-1636893-blue.svg)](https://nsf.gov/awardsearch/showAward?AWD_ID=1636893)
-[![NSF-ACI-1916518](https://img.shields.io/badge/NSF_ACI-1916518-blue.svg)](https://nsf.gov/awardsearch/showAward?AWD_ID=1916518)
-[![NSF-IIS-1912270](https://img.shields.io/badge/NSF_IIS-1912270-blue.svg)](https://nsf.gov/awardsearch/showAward?AWD_ID=1912270)
-[![NIH-NIBIB-R01EB029272](https://img.shields.io/badge/NIH_NIBIB-R01EB029272-green.svg)](https://grantome.com/grant/NIH/R01-EB029272-01)
-[![NIH-NIBIB-R01EB030896](https://img.shields.io/badge/NIH_NIBIB-R01EB030896-green.svg)](https://grantome.com/grant/NIH/R01-EB030896-01)
+<sub>brainlife.io, which runs this App, is publicly funded by Wellcome, the U.S. National Institutes of Health and the U.S. National Science Foundation; acknowledging that support helps keep it running. These Apps were also supported by the French Agence Nationale de la Recherche (ANR-20-NEUC-0004).</sub>
 
 ## License
 
