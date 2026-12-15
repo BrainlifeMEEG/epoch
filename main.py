@@ -184,8 +184,25 @@ elif isinstance(_bl, str) and _bl.strip() == '':
 else:
     baseline = None        # "None" = no correction
 
+# reject_by_annotation: true (MNE default) drops epochs overlapping segments whose
+# label starts with "bad"; false keeps every epoch, together with the raw
+# annotations, so that they can be dropped later by annotation.
+reject_by_annotation = config.get('reject_by_annotation')
+if reject_by_annotation is None:
+    reject_by_annotation = True
+elif isinstance(reject_by_annotation, str) and reject_by_annotation.strip().lower() in ('true', 'false'):
+    reject_by_annotation = reject_by_annotation.strip().lower() == 'true'
+if not isinstance(reject_by_annotation, bool):
+    _msg = f"'reject_by_annotation' must be true or false, got {reject_by_annotation!r}"
+    print(f"ERROR: {_msg}", file=sys.stderr, flush=True)
+    _items = []
+    add_info_to_product(_items, _msg, 'error')
+    create_product_json(_items)
+    sys.exit(1)
+
 epochs = mne.Epochs(raw=raw, events=events, event_id=event_id, picks = picks,
-                    metadata=metadata, tmin=tmin, tmax=tmax, baseline=baseline, preload=True)
+                    metadata=metadata, tmin=tmin, tmax=tmax, baseline=baseline, preload=True,
+                    reject_by_annotation=reject_by_annotation)
 
 # Filter to correct responses if requested
 if config.get('use_correct', False) and config.get('assess_correctness', False):
@@ -233,6 +250,10 @@ add_info_to_product(product_items, "Epochs created successfully from raw data.",
 if config.get('assess_correctness', False) and config.get('use_correct', False):
     add_info_to_product(product_items, "Only correct responses were included in the epochs.", msg_type='info')
 add_info_to_product(product_items, f"Number of epochs: {len(epochs)}")
+if not reject_by_annotation:
+    add_info_to_product(product_items, f"Epochs overlapping bad annotations were kept "
+                        f"(reject_by_annotation=false); {len(epochs.annotations)} annotation(s) "
+                        f"carried over", msg_type='info')
 add_info_to_product(product_items, f"Epoch time window: {tmin} to {tmax} seconds")
 
 if correct_count is not None:

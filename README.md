@@ -42,7 +42,7 @@ Cuts epochs from `tmin` to `tmax` around events with `mne.Epochs`, with optional
 | `out_report` | `report/html` | HTML report (`report.html`) with the epochs and, if `assess_correctness` is enabled, the correct/incorrect response counts. |
 
 <details>
-<summary><b>Parameters</b> (12)</summary>
+<summary><b>Parameters</b> (13)</summary>
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
@@ -58,6 +58,7 @@ Cuts epochs from `tmin` to `tmax` around events with `mne.Epochs`, with optional
 | `event1kw` | string | required | Keyword identifying the first event (e.g. the stimulus) in the labels of `event_id_condition_mapping`. |
 | `event2kw` | string | required | Keyword identifying the second event (e.g. the response) in the labels of `event_id_condition_mapping`. |
 | `baseline` | string | empty | Baseline correction window `(a, b)` in seconds; empty or `none` applies no correction. |
+| `reject_by_annotation` | boolean | `true` | `true` drops epochs overlapping annotations whose label starts with `bad` (MNE default); `false` keeps them, with the annotations, so they can be dropped later by annotation. |
 
 </details>
 
@@ -127,6 +128,7 @@ Requires Singularity/Apptainer, which pulls the image named in `main` (`brainlif
 | `event1kw` | string | required | Hierarchical Event Descriptor (HED) keyword identifying "event 1" (e.g. `stimulus`) labels in `event_id_condition_mapping`; used to build metadata and assess correctness. |
 | `event2kw` | string | required | HED keyword identifying "event 2" (e.g. `response`) labels in `event_id_condition_mapping`; used to build metadata and assess correctness. |
 | `baseline` | string | empty | Baseline correction window passed to `mne.Epochs(baseline=...)`: a `(a, b)` string in seconds. Each bound may be a number or one of `none`, `tmin` and `tmax`, which are all treated as `None`: as the first bound `a` this means the start of the epoch, as the second bound `b` the end of the epoch (e.g. `(tmax, 0)` is the interval from the epoch start to 0). An empty value or `none` applies no baseline correction. |
+| `reject_by_annotation` | boolean | `true` | Passed to `mne.Epochs`. `true` (the MNE default) drops every epoch that overlaps an annotation whose label starts with `bad` (case-insensitive), e.g. `BAD_muscle`. `false` keeps all epochs; the raw annotations are stored with them, so a later step can drop epochs by annotation label. |
 
 ### Event ID Condition Mapping Format
 
