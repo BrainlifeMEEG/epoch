@@ -194,7 +194,6 @@ elif isinstance(reject_by_annotation, str) and reject_by_annotation.strip().lowe
     reject_by_annotation = reject_by_annotation.strip().lower() == 'true'
 if not isinstance(reject_by_annotation, bool):
     _msg = f"'reject_by_annotation' must be true or false, got {reject_by_annotation!r}"
-    print(f"ERROR: {_msg}", file=sys.stderr, flush=True)
     _items = []
     add_info_to_product(_items, _msg, 'error')
     create_product_json(_items)
