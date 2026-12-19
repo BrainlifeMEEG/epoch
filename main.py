@@ -42,7 +42,9 @@ from brainlife_utils import (
     create_product_json,
     add_info_to_product,
     add_image_to_product,
-    require_config_keys
+    require_config_keys,
+    exit_with_error,
+    warnings_to_product
 )
 
 # Set up matplotlib for headless execution
@@ -112,6 +114,22 @@ else:
         events, _ = mne.events_from_annotations(raw)
     else:
         events = mne.find_events(raw, stim_channel=stim_channel)
+
+# == SHIFT EVENTS ==
+# event_delay (s) is added to every event onset, e.g. to compensate a known
+# delay between the trigger and the actual stimulus presentation.
+_delay = config.get('event_delay')
+if _delay in (None, '', 'None'):
+    event_delay = 0.0
+else:
+    try:
+        event_delay = float(_delay)
+    except (TypeError, ValueError):
+        exit_with_error([], f"'event_delay' must be a number of seconds, got {_delay!r}.")
+delay_samples = int(round(event_delay * raw.info['sfreq']))
+if delay_samples:
+    events = events.copy()
+    events[:, 0] += delay_samples
 
 # == PARSE EVENT ID MAPPING ==
 # Parse event_id_condition_mapping into event_id dictionary
@@ -199,9 +217,26 @@ if not isinstance(reject_by_annotation, bool):
     create_product_json(_items)
     sys.exit(1)
 
-epochs = mne.Epochs(raw=raw, events=events, event_id=event_id, picks = picks,
-                    metadata=metadata, tmin=tmin, tmax=tmax, baseline=baseline, preload=True,
-                    reject_by_annotation=reject_by_annotation)
+# decim keeps every n-th sample (no anti-aliasing filter of its own: the data
+# must already be low-passed well below the new Nyquist frequency; MNE warns
+# otherwise, and that warning is reported in product.json). Decimating while
+# epoching also keeps the epochs of long recordings small in memory.
+_decim = config.get('decim')
+if _decim in (None, '', 'None'):
+    decim = 1
+else:
+    try:
+        decim = int(str(_decim).strip())
+    except ValueError:
+        decim = 0
+    if decim < 1:
+        exit_with_error([], f"'decim' must be an integer >= 1, got {_decim!r}.")
+
+warn_items = []
+with warnings_to_product(warn_items):
+    epochs = mne.Epochs(raw=raw, events=events, event_id=event_id, picks = picks,
+                        metadata=metadata, tmin=tmin, tmax=tmax, baseline=baseline, preload=True,
+                        reject_by_annotation=reject_by_annotation, decim=decim)
 
 # Filter to correct responses if requested
 if config.get('use_correct', False) and config.get('assess_correctness', False):
@@ -244,8 +279,12 @@ report.save(os.path.join('out_report', 'report.html'), overwrite=True, open_brow
 epochs.save(os.path.join('out_dir', 'meg-epo.fif'), overwrite=True)
 
 # == CREATE PRODUCT JSON ==
-product_items = []
+product_items = warn_items
 add_info_to_product(product_items, "Epochs created successfully from raw data.", msg_type='success')
+if delay_samples:
+    add_info_to_product(product_items, f"Events shifted by {event_delay} s ({delay_samples} samples)")
+if decim > 1:
+    add_info_to_product(product_items, f"Decimated by {decim}: {epochs.info['sfreq']:g} Hz")
 if config.get('assess_correctness', False) and config.get('use_correct', False):
     add_info_to_product(product_items, "Only correct responses were included in the epochs.", msg_type='info')
 add_info_to_product(product_items, f"Number of epochs: {len(epochs)}")

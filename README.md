@@ -42,7 +42,7 @@ Cuts epochs from `tmin` to `tmax` around events with `mne.Epochs`, with optional
 | `out_report` | `report/html` | HTML report (`report.html`) with the epochs and, if `assess_correctness` is enabled, the correct/incorrect response counts. |
 
 <details>
-<summary><b>Parameters</b> (13)</summary>
+<summary><b>Parameters</b> (15)</summary>
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
@@ -57,8 +57,10 @@ Cuts epochs from `tmin` to `tmax` around events with `mne.Epochs`, with optional
 | `metadata_tmax` | number | required if `assess_correctness` | End of the window, relative to each event, used to build the trial metadata. |
 | `event1kw` | string | required | Keyword identifying the first event (e.g. the stimulus) in the labels of `event_id_condition_mapping`. |
 | `event2kw` | string | required | Keyword identifying the second event (e.g. the response) in the labels of `event_id_condition_mapping`. |
-| `baseline` | string | empty | Baseline correction window `(a, b)` in seconds; empty or `none` applies no correction. |
+| `baseline` | string | `(None, 0)` | Baseline correction window `(a, b)` in seconds; empty = `(None, 0)` (MNE default), `none` applies no correction. |
 | `reject_by_annotation` | boolean | `true` | `true` drops epochs overlapping annotations whose label starts with `bad` (MNE default); `false` keeps them, with the annotations, so they can be dropped later by annotation. |
+| `event_delay` | number | `0` | Seconds added to every event onset before epoching (e.g. a known trigger-to-stimulus delay). |
+| `decim` | number | `1` | Keep every n-th sample while epoching (`mne.Epochs(decim=...)`). The data must already be low-passed below the new Nyquist frequency. |
 
 </details>
 
@@ -127,8 +129,10 @@ Requires Singularity/Apptainer, which pulls the image named in `main` (`brainlif
 | `metadata_tmax` | number | required if `assess_correctness` | End of the window (relative to each event) used by `mne.epochs.make_metadata()` to build trial metadata; may differ from `tmax`. |
 | `event1kw` | string | required | Hierarchical Event Descriptor (HED) keyword identifying "event 1" (e.g. `stimulus`) labels in `event_id_condition_mapping`; used to build metadata and assess correctness. |
 | `event2kw` | string | required | HED keyword identifying "event 2" (e.g. `response`) labels in `event_id_condition_mapping`; used to build metadata and assess correctness. |
-| `baseline` | string | empty | Baseline correction window passed to `mne.Epochs(baseline=...)`: a `(a, b)` string in seconds. Each bound may be a number or one of `none`, `tmin` and `tmax`, which are all treated as `None`: as the first bound `a` this means the start of the epoch, as the second bound `b` the end of the epoch (e.g. `(tmax, 0)` is the interval from the epoch start to 0). An empty value or `none` applies no baseline correction. |
+| `baseline` | string | empty | Baseline correction window passed to `mne.Epochs(baseline=...)`: a `(a, b)` string in seconds. Each bound may be a number or one of `none`, `tmin` and `tmax`, which are all treated as `None`: as the first bound `a` this means the start of the epoch, as the second bound `b` the end of the epoch (e.g. `(tmax, 0)` is the interval from the epoch start to 0). An empty value means `(None, 0)` (the MNE default); `none` applies no baseline correction. |
 | `reject_by_annotation` | boolean | `true` | Passed to `mne.Epochs`. `true` (the MNE default) drops every epoch that overlaps an annotation whose label starts with `bad` (case-insensitive), e.g. `BAD_muscle`. `false` keeps all epochs; the raw annotations are stored with them, so a later step can drop epochs by annotation label. |
+| `event_delay` | number | `0` | Seconds added to every event onset (rounded to the nearest sample) before epoching, e.g. to compensate a known delay between trigger and stimulus presentation. A value that is not a number fails the App. |
+| `decim` | number | `1` | Decimation factor passed to `mne.Epochs(decim=...)`: keep every n-th sample. No anti-aliasing filter is applied, so the data must already be low-passed below the new Nyquist frequency; MNE's aliasing warning is reported in `product.json`. Decimating also keeps the epochs of long recordings small in memory. Must be an integer >= 1. |
 
 ### Event ID Condition Mapping Format
 
